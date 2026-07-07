@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng Tính Lãi Vay</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #f4f7f6; 
+            padding: 20px; 
+            color: #333;
+        }
+        .container { 
+            max-width: 900px; 
+            margin: auto; 
+            background: #fff; 
+            padding: 25px; 
+            border-radius: 8px; 
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1); 
+        }
+        h2 { text-align: center; color: #2c3e50; text-transform: uppercase; margin-bottom: 25px;}
+        .form-row { display: flex; gap: 15px; margin-bottom: 15px; }
+        .form-group { flex: 1; }
+        label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px;}
+        input { 
+            width: 100%; padding: 10px; box-sizing: border-box; 
+            border: 1px solid #ccc; border-radius: 4px; font-size: 15px;
+            background-color: #fdfdfd;
+        }
+        input:focus {
+            border-color: #2980b9;
+            outline: none;
+            background-color: #fff;
+        }
+        
+        /* Khối Summary */
+        .summary { 
+            margin-top: 25px; padding: 20px; background: #ecf0f1; 
+            border-radius: 6px; border-left: 5px solid #e74c3c;
+        }
+        .summary-row {
+            display: grid;
+            grid-template-columns: 190px 120px 50px; 
+            align-items: center;
+            margin: 10px 0;
+            font-size: 16px;
+        }
+        .summary-row .label { color: #333; }
+        .summary-row .value {
+            text-align: right;
+            font-weight: bold; 
+            color: #c0392b;
+            font-size: 17px;
+        }
+        .summary-row .unit { padding-left: 8px; color: #555; }
+        
+        /* VÙNG CHỨA BẢNG CÓ THANH CUỘN */
+        .table-wrapper {
+            max-height: 450px; /* Độ cao tối đa của vùng hiển thị bảng, có thể chỉnh sửa */
+            overflow-y: auto;  /* Bật thanh cuộn dọc nếu dữ liệu dài hơn max-height */
+            margin-top: 25px;
+            border: 1px solid #bdc3c7; /* Chuyển viền ra ngoài wrapper để viền ngoài không bị cuộn mất */
+            border-radius: 4px;
+        }
+
+        /* Bảng kết quả */
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            font-size: 14px; 
+            table-layout: fixed; 
+        }
+        th, td { border: 1px solid #bdc3c7; padding: 10px; text-align: right; }
+        
+        /* FIX HEADER CỐ ĐỊNH */
+        th { 
+            background-color: #2980b9; 
+            color: white; 
+            text-align: center; 
+            position: sticky; /* Ghim vị trí */
+            top: 0;           /* Ghim ở sát mép trên của wrapper */
+            z-index: 10;      /* Đảm bảo header luôn nổi đè lên các hàng dữ liệu khi cuộn */
+            box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.4); /* Tạo bóng mờ nhẹ để phân tách với dữ liệu cuộn bên dưới */
+        }
+
+        td:first-child { text-align: center; font-weight: bold; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+
+        th:nth-child(1) { width: 8%; } 
+        th:nth-child(2), 
+        th:nth-child(3), 
+        th:nth-child(4), 
+        th:nth-child(5) { 
+            width: 23%; 
+        }
+
+        /* Tùy chỉnh làm đẹp thêm thanh cuộn (Scrollbar) cho các trình duyệt Webkit */
+        .table-wrapper::-webkit-scrollbar {
+            width: 8px;
+        }
+        .table-wrapper::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        .table-wrapper::-webkit-scrollbar-thumb {
+            background: #bdc3c7; 
+            border-radius: 4px;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb:hover {
+            background: #95a5a6; 
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Bảng Tính Lãi Vay Tự Động</h2>
+    
+    <div class="form-row">
+        <div class="form-group">
+            <label>Số tiền vay (VNĐ):</label>
+            <input type="text" id="loanAmount" value="100,000,000" oninput="formatInputCurrency(this); calculateLoan();">
+        </div>
+        <div class="form-group">
+            <label>Thời gian vay (tháng):</label>
+            <input type="number" id="loanTerm" value="35" oninput="calculateLoan();">
+        </div>
+        <div class="form-group">
+            <label>Lãi suất (%/năm):</label>
+            <input type="number" step="0.1" id="interestRate" value="11.0" oninput="calculateLoan();">
+        </div>
+    </div>
+
+    <div class="summary" id="summarySection">
+        <div class="summary-row">
+            <span class="label">Số tiền trả tháng đầu:</span>
+            <span class="value" id="firstMonthPayment">0</span>
+            <span class="unit">VNĐ</span>
+        </div>
+        <div class="summary-row">
+            <span class="label">Tổng lãi phải trả:</span>
+            <span class="value" id="totalInterest">0</span>
+            <span class="unit">VNĐ</span>
+        </div>
+        <div class="summary-row">
+            <span class="label">Tổng gốc + lãi phải trả:</span>
+            <span class="value" id="totalPayment">0</span>
+            <span class="unit">VNĐ</span>
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+        <table id="resultTable">
+            <thead>
+                <tr>
+                    <th>Kỳ hạn</th>
+                    <th>Gốc phải trả</th>
+                    <th>Trả nợ lãi</th>
+                    <th>Tổng nợ gốc+lãi phải thanh toán</th>
+                    <th>Luỹ kế dư nợ</th>
+                </tr>
+            </thead>
+            <tbody>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function formatInputCurrency(input) {
+        let value = input.value.replace(/\D/g, "");
+        if (value !== "") {
+            input.value = parseInt(value, 10).toLocaleString('en-US');
+        } else {
+            input.value = "";
+        }
+    }
+
+    function formatCurrency(num) {
+        return Math.round(num).toLocaleString('en-US');
+    }
+
+    function calculateLoan() {
+        const rawAmount = document.getElementById('loanAmount').value.replace(/,/g, '');
+        const principal = parseFloat(rawAmount);
+        const months = parseInt(document.getElementById('loanTerm').value);
+        const annualRate = parseFloat(document.getElementById('interestRate').value);
+
+        const tbody = document.querySelector('#resultTable tbody');
+
+        if (isNaN(principal) || isNaN(months) || isNaN(annualRate) || principal <= 0 || months <= 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999; padding: 20px;">Vui lòng nhập đầy đủ thông tin hợp lệ...</td></tr>';
+            document.getElementById('firstMonthPayment').innerText = "0";
+            document.getElementById('totalInterest').innerText = "0";
+            document.getElementById('totalPayment').innerText = "0";
+            return;
+        }
+
+        const monthlyRate = annualRate / 100 / 12; 
+        const fixedPrincipalPayment = principal / months; 
+        
+        let remainingBalance = principal;
+        let totalInterestSum = 0;
+        let firstMonthTotal = 0;
+        
+        let tableRowsHTML = ''; 
+
+        for (let i = 1; i <= months; i++) {
+            const interestPayment = remainingBalance * monthlyRate;
+            const totalPayment = fixedPrincipalPayment + interestPayment;
+            
+            if (i === 1) firstMonthTotal = totalPayment;
+            totalInterestSum += interestPayment;
+            
+            remainingBalance -= fixedPrincipalPayment;
+            
+            if (Math.abs(remainingBalance) < 1) remainingBalance = 0;
+
+            tableRowsHTML += `<tr>
+                <td>${i}</td>
+                <td>${formatCurrency(fixedPrincipalPayment)}</td>
+                <td>${formatCurrency(interestPayment)}</td>
+                <td>${formatCurrency(totalPayment)}</td>
+                <td>${formatCurrency(remainingBalance)}</td>
+            </tr>`;
+        }
+
+        tbody.innerHTML = tableRowsHTML;
+        document.getElementById('firstMonthPayment').innerText = formatCurrency(firstMonthTotal);
+        document.getElementById('totalInterest').innerText = formatCurrency(totalInterestSum);
+        document.getElementById('totalPayment').innerText = formatCurrency(principal + totalInterestSum);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        calculateLoan();
+    });
+</script>
+
+</body>
+</html>
